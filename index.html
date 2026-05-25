@@ -2,358 +2,851 @@
 <html lang="sv">
 <head>
 <meta charset="UTF-8">
-<title>Biljard V3</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>8-Ball Biljard</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0;}
 html,body{
-  margin:0;
-  padding:0;
-  height:100vh;
-  overflow:hidden;
-  font-family:system-ui;
-  display:flex;
-  justify-content:center;
-  align-items:center;
-  transition:background 0.3s;
+  width:100%;height:100%;overflow:hidden;
+  background:#0a1a0a;
+  font-family:'DM Sans',sans-serif;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
 }
 
-body.blueTurn{ background:#0d3b66; }
-body.orangeTurn{ background:#7a3e00; }
-
-#menu{
-  text-align:center;
+/* ── Background ── */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse at 50% 50%,#0f2a0f 0%,#060e06 100%);
 }
 
-#menu button{
-  font-size:28px;
-  padding:20px 40px;
-  margin:20px;
+/* ── Screens ── */
+.screen{
+  position:fixed;inset:0;z-index:30;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:22px;background:rgba(5,12,5,0.95);
 }
+.screen.hidden{display:none;}
 
-canvas{
-  background:#176b3a;
-  border-radius:25px;
-  box-shadow:0 0 50px rgba(0,0,0,0.6);
-  touch-action:none;
+.title{
+  font-family:'Bebas Neue',cursive;
+  font-size:clamp(52px,10vw,96px);letter-spacing:6px;
+  background:linear-gradient(135deg,#d4a853,#f0d080,#b8812a);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.sub{font-size:13px;letter-spacing:3px;text-transform:uppercase;color:#4a7a3a;}
+
+/* Mode cards */
+.mode-row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+.mode-card{
+  background:rgba(255,255,255,0.04);
+  border:1px solid rgba(212,168,83,0.2);
+  border-radius:14px;padding:20px 24px;min-width:160px;
+  text-align:center;cursor:pointer;transition:all .2s;
+}
+.mode-card:hover{background:rgba(212,168,83,0.1);border-color:#d4a853;transform:scale(1.04);}
+.mode-card .micon{font-size:36px;display:block;margin-bottom:6px;}
+.mode-card .mname{font-family:'Bebas Neue',cursive;font-size:22px;letter-spacing:2px;color:#d4a853;}
+.mode-card .mdesc{font-size:11px;color:#4a6a3a;margin-top:4px;line-height:1.4;}
+
+.btn{
+  font-family:'Bebas Neue',cursive;font-size:20px;letter-spacing:2px;
+  border:none;border-radius:10px;padding:12px 28px;cursor:pointer;
+  transition:filter .2s,transform .1s;
+}
+.btn:active{transform:scale(.97);}
+.btn-gold{background:linear-gradient(135deg,#d4a853,#b8812a);color:#0a0a0a;}
+.btn-gold:hover{filter:brightness(1.2);}
+.btn-dim{background:rgba(255,255,255,.07);color:#a0b090;border:1px solid rgba(212,168,83,.25);}
+.btn-dim:hover{filter:brightness(1.3);}
+
+/* Win/lose overlay */
+.res-title{
+  font-family:'Bebas Neue',cursive;
+  font-size:clamp(36px,7vw,72px);letter-spacing:4px;
+}
+.res-sub{font-size:18px;color:#a0b080;text-align:center;max-width:320px;line-height:1.5;}
+
+/* ── HUD ── */
+#hud{
+  position:relative;z-index:10;
+  width:100%;max-width:700px;
   display:none;
+  align-items:stretch;
+  justify-content:space-between;
+  padding:5px 10px 4px;gap:6px;
+}
+.player-hud{
+  flex:1;background:rgba(255,255,255,0.04);
+  border-radius:10px;padding:6px 12px;
+  border:2px solid transparent;transition:border-color .3s;
+}
+.player-hud.active{border-color:rgba(212,168,83,0.6);}
+.ph-name{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#4a6a3a;}
+.ph-type{font-family:'Bebas Neue',cursive;font-size:20px;letter-spacing:1px;}
+.ph-balls{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;min-height:16px;}
+.ph-ball-dot{
+  width:14px;height:14px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,0.3);
+  display:inline-block;
+}
+.hud-mid{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:0 8px;
+}
+.hud-mid-label{font-family:'Bebas Neue',cursive;font-size:13px;letter-spacing:3px;color:#3a5a2a;}
+#turnArrow{font-size:22px;}
+
+/* ── Power bar ── */
+#powerWrap{
+  position:relative;z-index:10;
+  width:100%;max-width:700px;height:6px;
+  background:rgba(255,255,255,0.07);border-radius:3px;
+  display:none;overflow:hidden;
+}
+#powerFill{height:100%;border-radius:3px;width:0%;
+  background:linear-gradient(90deg,#4ade80,#d4a853,#f87171);
+  transition:width .04s;
 }
 
-#gameOver{
-  position:absolute;
-  font-size:40px;
-  color:white;
+/* ── Canvas ── */
+#tableWrap{position:relative;z-index:10;}
+canvas{
+  display:block;touch-action:none;
+  border-radius:12px;
+  box-shadow:0 12px 60px rgba(0,0,0,0.8),0 0 0 3px rgba(100,60,20,0.6);
+}
+
+/* ── Status msg ── */
+#msg{
+  position:relative;z-index:10;
+  min-height:24px;font-size:13px;
+  color:#6a9a5a;letter-spacing:.5px;
+  text-align:center;max-width:700px;padding:2px 8px;
   display:none;
 }
 </style>
 </head>
 <body>
 
-<div id="menu">
-  <h1>Välj läge</h1>
-  <button onclick="startGame('normal')">🎱 Normal</button>
-  <button onclick="startGame('assist')">🌟 Hjälpläge</button>
+<!-- ── START ── -->
+<div class="screen" id="startScreen">
+  <div class="title">🎱 BILJARD</div>
+  <div class="sub">8-Ball Pool</div>
+  <div class="mode-row">
+    <div class="mode-card" onclick="startGame('normal')">
+      <span class="micon">🎱</span>
+      <div class="mname">Normal</div>
+      <div class="mdesc">Riktiga regler·<br>Ingen sikte-guide</div>
+    </div>
+    <div class="mode-card" onclick="startGame('assist')">
+      <span class="micon">🌟</span>
+      <div class="mname">Hjälpläge</div>
+      <div class="mdesc">Sikte-guide·<br>Större fickor</div>
+    </div>
+    <div class="mode-card" onclick="startGame('challenge')">
+      <span class="micon">🔥</span>
+      <div class="mname">Utmaning</div>
+      <div class="mdesc">Liten klot·<br>Minsta fickor</div>
+    </div>
+  </div>
+  <div style="font-size:11px;color:#2a4a1a;text-align:center;max-width:300px;">
+    Dra bollen bakåt för att sikta · Hårdare drag = mer kraft
+  </div>
 </div>
 
-<canvas id="table"></canvas>
-<div id="gameOver">Spelet är slut! Uppdatera sidan.</div>
+<!-- ── WIN ── -->
+<div class="screen hidden" id="winScreen">
+  <div class="res-title" id="winTitle" style="color:#d4a853;">🏆 VINNARE!</div>
+  <div class="res-sub" id="winText"></div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn btn-gold" onclick="restartGame()">Spela igen 🎱</button>
+    <button class="btn btn-dim" onclick="showStart()">Meny 🏠</button>
+  </div>
+</div>
+
+<!-- ── GAME UI ── -->
+<div id="hud">
+  <div class="player-hud active" id="phud0">
+    <div class="ph-name" id="pname0">Spelare 1</div>
+    <div class="ph-type" id="ptype0" style="color:#f1c40f;">–</div>
+    <div class="ph-balls" id="pballs0"></div>
+  </div>
+  <div class="hud-mid">
+    <div class="hud-mid-label">TUR</div>
+    <div id="turnArrow">▼</div>
+  </div>
+  <div class="player-hud" id="phud1">
+    <div class="ph-name" id="pname1">Spelare 2</div>
+    <div class="ph-type" id="ptype1" style="color:#3498db;">–</div>
+    <div class="ph-balls" id="pballs1"></div>
+  </div>
+</div>
+<div id="powerWrap"><div id="powerFill"></div></div>
+<div id="tableWrap"><canvas id="table"></canvas></div>
+<div id="msg"></div>
 
 <script>
-document.addEventListener("contextmenu", e=>e.preventDefault());
+/* ══════════════════════════════════════════
+   8-BALL BILLIARDS  –  Full rules edition
+   ══════════════════════════════════════════ */
 
-const canvas=document.getElementById("table");
-const ctx=canvas.getContext("2d");
-const gameOverText=document.getElementById("gameOver");
-
-const balls=[];
-const pockets=[];
-const radius=18;
-
-let friction,restitution,powerScale,pocketSize,assistStrength;
-let currentTurn="blue";
-let aiming=false;
-let startX,startY;
-let lastShot=false;
-let isMoving=false;
-let pocketedThisTurn=false;
-let gameOver=false;
-
-/* ===== LJUD ===== */
-const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-
-function playClick(){
-  const osc=audioCtx.createOscillator();
-  const gain=audioCtx.createGain();
-  osc.frequency.value=600;
-  gain.gain.value=0.05;
-  osc.connect(gain);
-  gain.connect(audioCtx.destination);
-  osc.start();
-  osc.stop(audioCtx.currentTime+0.05);
+/* ── Audio ── */
+const AC = new (window.AudioContext||window.webkitAudioContext)();
+function tone(f,v,d,tp="triangle"){
+  try{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=tp;o.frequency.value=f;
+    g.gain.setValueAtTime(v,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+d);
+    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);
+  }catch(e){}
 }
+function sndClick(v){ tone(200+v*120,Math.min(0.18,0.06+v*0.1),0.04); }
+function sndWall()  { tone(140,0.07,0.035,"sawtooth"); }
+function sndPocket(){ tone(80,0.25,0.18,"sine");setTimeout(()=>tone(60,0.2,0.2),80); }
+function sndFoul()  { tone(220,0.2,0.15,"square");setTimeout(()=>tone(180,0.15,0.2),120); }
+function sndWin()   { [523,659,784,1047,1319].forEach((f,i)=>setTimeout(()=>tone(f,0.25,0.22),i*110)); }
 
-/* ===== START ===== */
-function startGame(mode){
-  document.getElementById("menu").style.display="none";
-  canvas.style.display="block";
-  setMode(mode);
-  resize();
-  createPockets();
-  createBalls();
-  document.body.className="blueTurn";
+/* ── Canvas ── */
+const canvas = document.getElementById("table");
+const ctx    = canvas.getContext("2d");
+
+/* ── Responsive sizing ── */
+let CW,CH,BR; // canvas width, height, ball radius
+function setSizes(){
+  const maxW = Math.min(window.innerWidth*0.99,700);
+  const avH  = window.innerHeight - 100;
+  CW = maxW;
+  CH = Math.min(avH, CW*0.54);
+  BR = Math.max(10, CW*0.0195);
+  canvas.width=CW; canvas.height=CH;
 }
+setSizes();
+window.addEventListener("resize",()=>{ if(gameRunning){ setSizes(); setupTable(); } });
 
-/* ===== MODE ===== */
-function setMode(mode){
-  if(mode==="normal"){
-    friction=0.985;
-    restitution=0.95;
-    powerScale=0.14;
-    pocketSize=32;
-    assistStrength=0;
-  }else{
-    friction=0.975;
-    restitution=0.92;
-    powerScale=0.11;
-    pocketSize=40;
-    assistStrength=0.01;
+/* ── Game constants ── */
+const FRICTION   = 0.983;
+const REST_WALL  = 0.70;
+const REST_BALL  = 0.94;
+const STOP_V     = 0.08;
+const POWER_SCALE= 0.15;
+const MAX_DRAG   = 180; // px
+
+/* ── Game state ── */
+let balls=[], pockets=[];
+let cueIdx=0; // index of cue ball in balls array
+let currentPlayer=0; // 0 or 1
+let playerType=[null,null]; // null | "solids" | "stripes"
+let shotFired=false, tableMoving=false;
+let pocketedThisTurn=[], foulThisTurn=false;
+let breakShot=true; // first shot of game
+let gameRunning=false, gameOver=false;
+let mode="normal";
+let pocketR;
+
+/* ── Aiming ── */
+let aiming=false, dragStart={x:0,y:0}, dragNow={x:0,y:0};
+let cueBallPlaceable=false; // after foul – place cue ball
+
+/* ── Ball colors (1-15 + cue) ── */
+const BALL_COLORS = [
+  null,          // 0 = cue (white)
+  "#f1c40f",     // 1  solid yellow
+  "#2980b9",     // 2  solid blue
+  "#e74c3c",     // 3  solid red
+  "#8e44ad",     // 4  solid purple
+  "#e67e22",     // 5  solid orange
+  "#27ae60",     // 6  solid green
+  "#c0392b",     // 7  solid dark red
+  "#111111",     // 8  eight ball
+  "#f1c40f",     // 9  stripe yellow
+  "#2980b9",     // 10 stripe blue
+  "#e74c3c",     // 11 stripe red
+  "#8e44ad",     // 12 stripe purple
+  "#e67e22",     // 13 stripe orange
+  "#27ae60",     // 14 stripe green
+  "#c0392b",     // 15 stripe dark red
+];
+// 1-7 solid, 9-15 stripes, 8 = 8ball
+
+/* ── Off-screen felt texture ── */
+let feltCanvas=null;
+function makeFelt(){
+  feltCanvas=document.createElement("canvas");
+  feltCanvas.width=CW;feltCanvas.height=CH;
+  const fc=feltCanvas.getContext("2d");
+  const g=fc.createLinearGradient(0,0,CW,CH);
+  g.addColorStop(0,"#1a6b35");g.addColorStop(0.5,"#176b33");g.addColorStop(1,"#135a2b");
+  fc.fillStyle=g;fc.fillRect(0,0,CW,CH);
+  // Diamond grid
+  fc.strokeStyle="rgba(0,0,0,0.06)";fc.lineWidth=1;
+  const step=CW/12;
+  for(let x=0;x<=CW;x+=step){fc.beginPath();fc.moveTo(x,0);fc.lineTo(x,CH);fc.stroke();}
+  for(let y=0;y<=CH;y+=step){fc.beginPath();fc.moveTo(0,y);fc.lineTo(CW,y);fc.stroke();}
+  // Noise
+  for(let i=0;i<2000;i++){
+    fc.fillStyle=`rgba(0,0,0,${Math.random()*0.04})`;
+    const nx=Math.random()*CW,ny=Math.random()*CH;
+    fc.fillRect(nx,ny,1,1);
   }
 }
 
-/* ===== RESIZE ===== */
-function resize(){
-  const width=window.innerWidth*0.9;
-  canvas.width=width;
-  canvas.height=width*0.55;
+/* ── Setup ── */
+function setupTable(){
+  makeFelt();
+  buildPockets();
+  placeBalls();
 }
 
-/* ===== POCKETS ===== */
-function createPockets(){
-  const w=canvas.width;
-  const h=canvas.height;
-  pockets.length=0;
-  pockets.push({x:0,y:0,r:pocketSize});
-  pockets.push({x:w/2,y:0,r:pocketSize});
-  pockets.push({x:w,y:0,r:pocketSize});
-  pockets.push({x:0,y:h,r:pocketSize});
-  pockets.push({x:w/2,y:h,r:pocketSize});
-  pockets.push({x:w,y:h,r:pocketSize});
+function buildPockets(){
+  pockets=[];
+  const r=pocketR;
+  const cx=CW/2, cy=CH/2;
+  // 6 pockets: 4 corners + 2 sides
+  [[0,0],[CW,0],[0,CH],[CW,CH],[CW/2,0],[CW/2,CH]].forEach(([x,y])=>{
+    pockets.push({x,y,r});
+  });
 }
 
-/* ===== BALL ===== */
-function Ball(x,y,color,type){
-  this.x=x;
-  this.y=y;
-  this.vx=0;
-  this.vy=0;
-  this.color=color;
-  this.type=type;
-  this.alive=true;
-}
+/* ── Triangle rack ── */
+function placeBalls(){
+  balls=[];
+  // Cue ball
+  balls.push({x:CW*0.27,y:CH/2,vx:0,vy:0,num:0,alive:true,
+    color:"#f5f5f0", solid:true, stripe:false, isCue:true});
 
-/* ===== CREATE BALLS ===== */
-function createBalls(){
-  balls.length=0;
-  const w=canvas.width;
-  const h=canvas.height;
+  // Rack positions (triangle tip points toward cue)
+  const cx=CW*0.72, cy=CH/2;
+  const dx=BR*2+0.5, dy=BR*2+0.5;
 
-  balls.push(new Ball(w*0.25,h/2,"white","cue"));
-
-  const colors=["#f1c40f","#3498db","#e74c3c","#9b59b6",
-                "#2ecc71","#e67e22","#1abc9c"];
-
-  let startX=w*0.7;
-  let startY=h/2;
-  let index=0;
-
+  // Ordered so 8 is in center, 1 at front, stripes/solids mixed properly
+  const order=[1,9,2,10,8,3,11,4,12,5,13,6,14,7,15];
+  let i=0;
   for(let row=0;row<5;row++){
     for(let col=0;col<=row;col++){
-      if(index>=15) break;
-      let x=startX+row*(radius*2+4);
-      let y=startY - row*radius + col*(radius*2+4);
-      let type=index<7?"solid":"stripe";
-      let color=index===14?"black":colors[index%7];
-      balls.push(new Ball(x,y,color,type));
-      index++;
+      const n=order[i++];
+      const x=cx + row*dx;
+      const y=cy - row*(dy/2) + col*dy;
+      balls.push({
+        x,y,vx:0,vy:0,num:n,alive:true,
+        color:BALL_COLORS[n],
+        solid:n>=1&&n<=7,
+        stripe:n>=9&&n<=15,
+        isCue:false
+      });
     }
   }
+  cueIdx=0;
 }
 
-/* ===== DRAW ===== */
-function drawBall(b){
-  if(!b.alive) return;
-  ctx.beginPath();
-  ctx.arc(b.x,b.y,radius,0,Math.PI*2);
-  ctx.fillStyle=b.color;
-  ctx.fill();
+/* ── HUD update ── */
+function updateHUD(){
+  for(let p=0;p<2;p++){
+    document.getElementById("phud"+p).classList.toggle("active",currentPlayer===p);
+    const t=playerType[p];
+    const el=document.getElementById("ptype"+p);
+    if(t==="solids") {el.textContent="SOLIDS 1–7";el.style.color="#f1c40f";}
+    else if(t==="stripes"){el.textContent="STRIPES 9–15";el.style.color="#3498db";}
+    else {el.textContent="–";el.style.color="#888";}
 
-  if(b.type==="stripe"){
-    ctx.beginPath();
-    ctx.arc(b.x,b.y,radius*0.6,0,Math.PI*2);
-    ctx.fillStyle="white";
-    ctx.fill();
+    // Mini balls
+    const bd=document.getElementById("pballs"+p);
+    bd.innerHTML="";
+    if(t){
+      const mine=balls.filter(b=>t==="solids"?b.solid:b.stripe);
+      mine.forEach(b=>{
+        const d=document.createElement("div");
+        d.className="ph-ball-dot";
+        d.style.background=b.alive?b.color:"rgba(255,255,255,0.1)";
+        if(!b.alive)d.style.opacity="0.3";
+        bd.appendChild(d);
+      });
+    }
+  }
+  document.getElementById("turnArrow").textContent=currentPlayer===0?"▼":"▲";
+}
+
+function setMsg(text,col="#6a9a5a"){
+  const m=document.getElementById("msg");
+  m.textContent=text;m.style.color=col;m.style.display=text?"block":"none";
+}
+
+/* ── Physics ── */
+function tableIsMoving(){
+  return balls.some(b=>b.alive&&(Math.abs(b.vx)>STOP_V||Math.abs(b.vy)>STOP_V));
+}
+
+const soundCooldown={};
+function tryPlayClick(key,speed){
+  const now=performance.now();
+  if(!soundCooldown[key]||now-soundCooldown[key]>40){
+    soundCooldown[key]=now;
+    sndClick(Math.min(speed/8,1));
   }
 }
 
-function draw(){
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-
-  ctx.fillStyle="black";
-  pockets.forEach(p=>{
-    ctx.beginPath();
-    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-    ctx.fill();
-  });
-
-  balls.forEach(drawBall);
-
-  if(aiming){
-    ctx.strokeStyle="white";
-    ctx.lineWidth=2;
-    ctx.beginPath();
-    ctx.moveTo(startX,startY);
-    ctx.lineTo(mouseX,mouseY);
-    ctx.stroke();
-  }
-}
-
-/* ===== UPDATE ===== */
 function update(){
-  if(gameOver) return;
+  if(!gameRunning||gameOver) return;
 
-  isMoving=false;
-
+  // Move balls
   balls.forEach(b=>{
     if(!b.alive) return;
+    b.x+=b.vx; b.y+=b.vy;
+    b.vx*=FRICTION; b.vy*=FRICTION;
+    if(Math.abs(b.vx)<STOP_V&&Math.abs(b.vy)<STOP_V){b.vx=0;b.vy=0;}
 
-    b.x+=b.vx;
-    b.y+=b.vy;
-
-    b.vx*=friction;
-    b.vy*=friction;
-
-    if(Math.abs(b.vx)>0.05||Math.abs(b.vy)>0.05){
-      isMoving=true;
+    // Wall bounces
+    if(b.x<BR){
+      b.x=BR; b.vx=Math.abs(b.vx)*REST_WALL; sndWall();
+    }
+    if(b.x>CW-BR){
+      b.x=CW-BR; b.vx=-Math.abs(b.vx)*REST_WALL; sndWall();
+    }
+    if(b.y<BR){
+      b.y=BR; b.vy=Math.abs(b.vy)*REST_WALL; sndWall();
+    }
+    if(b.y>CH-BR){
+      b.y=CH-BR; b.vy=-Math.abs(b.vy)*REST_WALL; sndWall();
     }
 
-    if(b.x<radius){b.x=radius;b.vx*=-restitution;}
-    if(b.x>canvas.width-radius){b.x=canvas.width-radius;b.vx*=-restitution;}
-    if(b.y<radius){b.y=radius;b.vy*=-restitution;}
-    if(b.y>canvas.height-radius){b.y=canvas.height-radius;b.vy*=-restitution;}
-
+    // Pockets
     pockets.forEach(p=>{
-      const dx=b.x-p.x;
-      const dy=b.y-p.y;
-      if(Math.sqrt(dx*dx+dy*dy)<p.r){
-
-        if(b.type==="cue"){
-          b.x=canvas.width*0.25;
-          b.y=canvas.height/2;
-          b.vx=0;
-          b.vy=0;
-        }else{
-          if(b.color==="black"){
-            gameOver=true;
-            gameOverText.style.display="block";
-          }
+      const d=Math.hypot(b.x-p.x,b.y-p.y);
+      if(d<p.r+BR*0.4){
+        if(b.isCue){
+          // Scratch!
           b.alive=false;
-          pocketedThisTurn=true;
+          foulThisTurn=true;
+          cueBallPlaceable=true;
+          sndFoul();
+        } else {
+          b.alive=false;
+          pocketedThisTurn.push(b);
+          sndPocket();
         }
       }
     });
   });
 
+  // Ball-ball collisions
   for(let i=0;i<balls.length;i++){
+    const a=balls[i];
+    if(!a.alive) continue;
     for(let j=i+1;j<balls.length;j++){
-
-      const a=balls[i];
       const b=balls[j];
-      if(!a.alive||!b.alive) continue;
-
-      const dx=b.x-a.x;
-      const dy=b.y-a.y;
-      const dist=Math.sqrt(dx*dx+dy*dy);
-
-      if(dist<radius*2){
-        playClick();
-
-        const nx=dx/dist;
-        const ny=dy/dist;
-        const p=2*(a.vx*nx+a.vy*ny-b.vx*nx-b.vy*ny)/2;
-
-        a.vx-=p*nx;
-        a.vy-=p*ny;
-        b.vx+=p*nx;
-        b.vy+=p*ny;
-
-        const overlap=radius*2-dist;
-        a.x-=nx*overlap/2;
-        a.y-=ny*overlap/2;
-        b.x+=nx*overlap/2;
-        b.y+=ny*overlap/2;
+      if(!b.alive) continue;
+      const dx=b.x-a.x, dy=b.y-a.y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<BR*2&&d>0){
+        // Separate
+        const pen=(BR*2-d)/2;
+        const nx=dx/d, ny=dy/d;
+        a.x-=nx*pen; a.y-=ny*pen;
+        b.x+=nx*pen; b.y+=ny*pen;
+        // Impulse
+        const dvx=a.vx-b.vx, dvy=a.vy-b.vy;
+        const dot=dvx*nx+dvy*ny;
+        if(dot>0){
+          const spd=Math.abs(dot);
+          tryPlayClick(i+"_"+j,spd);
+          a.vx-=dot*nx*REST_BALL; a.vy-=dot*ny*REST_BALL;
+          b.vx+=dot*nx*REST_BALL; b.vy+=dot*ny*REST_BALL;
+        }
       }
     }
   }
 
-  if(!isMoving && lastShot){
-    if(!pocketedThisTurn){
-      currentTurn=currentTurn==="blue"?"orange":"blue";
-      document.body.className=currentTurn+"Turn";
+  // After all balls stop
+  const nowMoving=tableIsMoving();
+  if(!nowMoving && tableMoving && shotFired){
+    resolveTurn();
+  }
+  tableMoving=nowMoving;
+}
+
+/* ── Turn resolution (8-ball rules) ── */
+function resolveTurn(){
+  shotFired=false;
+  const p=currentPlayer, opp=1-p;
+
+  // Re-add cue ball if it fell in (foul)
+  if(!balls[cueIdx].alive){
+    balls[cueIdx].alive=true;
+    balls[cueIdx].x=CW*0.27;
+    balls[cueIdx].y=CH/2;
+    balls[cueIdx].vx=0; balls[cueIdx].vy=0;
+  }
+
+  // Assign types on first pocket after break
+  if(breakShot && pocketedThisTurn.length>0){
+    const s=pocketedThisTurn[0];
+    if(!s.isCue){
+      if(s.solid){  playerType[p]="solids"; playerType[opp]="stripes"; }
+      else {        playerType[p]="stripes"; playerType[opp]="solids";  }
     }
-    pocketedThisTurn=false;
-    lastShot=false;
+    breakShot=false;
+  }
+
+  // Check 8-ball pocketed
+  const eight=pocketedThisTurn.find(b=>b.num===8);
+  if(eight){
+    // Did current player clear their balls first?
+    const myType=playerType[p];
+    const myRemaining=myType
+      ? balls.filter(b=>b.alive&&(myType==="solids"?b.solid:b.stripe)).length
+      : 999;
+    if(myRemaining===0 && !foulThisTurn){
+      endGame(p,"sank 8-bollen! 🏆");
+    } else {
+      endGame(opp,"motståndaren sänkte 8-bollen för tidigt! 🏆");
+    }
+    return;
+  }
+
+  // Determine whose pocketed balls count
+  let validPocket=false;
+  pocketedThisTurn.forEach(b=>{
+    if(b.isCue) return;
+    if(!playerType[p]){
+      // Not yet assigned
+      validPocket=true;
+    } else if(playerType[p]==="solids"&&b.solid)  validPocket=true;
+    else if(playerType[p]==="stripes"&&b.stripe) validPocket=true;
+  });
+
+  // Foul: scratch or wrong ball
+  if(foulThisTurn){
+    setMsg(`Foul! ${["Spelare 1","Spelare 2"][opp]}s tur.`,"#f87171");
+  }
+
+  // Stay on turn if potted own ball and no foul
+  const keepTurn = validPocket && !foulThisTurn && pocketedThisTurn.length>0;
+
+  if(!keepTurn || foulThisTurn){
+    currentPlayer=opp;
+  }
+
+  // Check win condition (8-ball still alive here, just check own balls cleared)
+  const myType=playerType[currentPlayer];
+  if(myType){
+    const rem=balls.filter(b=>b.alive&&(myType==="solids"?b.solid:b.stripe)).length;
+    if(rem===0) setMsg(`${["Spelare 1","Spelare 2"][currentPlayer]}: Sänk 8-bollen nu!`,"#d4a853");
+  }
+
+  if(!foulThisTurn && !validPocket && pocketedThisTurn.length===0){
+    setMsg("Ingen sänkt – ${['Spelare 1','Spelare 2'][currentPlayer]}s tur.".replace("${['Spelare 1','Spelare 2'][currentPlayer]}",["Spelare 1","Spelare 2"][currentPlayer]),"#6a9a5a");
+  }
+
+  pocketedThisTurn=[]; foulThisTurn=false;
+  updateHUD();
+}
+
+function endGame(winner,reason){
+  gameOver=true; gameRunning=false;
+  sndWin();
+  document.getElementById("winTitle").textContent=`🏆 Spelare ${winner+1} vinner!`;
+  document.getElementById("winTitle").style.color=winner===0?"#f1c40f":"#3498db";
+  document.getElementById("winText").textContent=["Spelare 1","Spelare 2"][winner]+" "+reason;
+  document.getElementById("winScreen").classList.remove("hidden");
+  document.getElementById("hud").style.display="none";
+  document.getElementById("powerWrap").style.display="none";
+  document.getElementById("msg").style.display="none";
+}
+
+/* ── Draw ── */
+function drawTable(){
+  // Felt
+  if(feltCanvas) ctx.drawImage(feltCanvas,0,0);
+  else{ ctx.fillStyle="#176b35";ctx.fillRect(0,0,CW,CH); }
+
+  // Rail (border)
+  const railW=BR*1.2;
+  ctx.strokeStyle="#5c3a10";ctx.lineWidth=railW;
+  ctx.strokeRect(railW/2,railW/2,CW-railW,CH-railW);
+
+  // Rail highlight
+  ctx.strokeStyle="rgba(255,200,100,0.15)";ctx.lineWidth=1;
+  ctx.strokeRect(railW,railW,CW-railW*2,CH-railW*2);
+
+  // Diamond markers on rails
+  ctx.fillStyle="rgba(212,168,83,0.5)";
+  const dxs=[CW*0.25,CW*0.5,CW*0.75];
+  const dys=[CH*0.33,CH*0.67];
+  dxs.forEach(x=>{
+    [0,CH].forEach(y=>{
+      ctx.beginPath();ctx.arc(x,y===0?railW*0.5:CH-railW*0.5,3,0,Math.PI*2);ctx.fill();
+    });
+  });
+  dys.forEach(y=>{
+    [0,CW].forEach(x=>{
+      ctx.beginPath();ctx.arc(x===0?railW*0.5:CW-railW*0.5,y,3,0,Math.PI*2);ctx.fill();
+    });
+  });
+
+  // Head/foot strings (dashed)
+  ctx.strokeStyle="rgba(255,255,255,0.07)";ctx.lineWidth=1;
+  ctx.setLineDash([6,8]);
+  ctx.beginPath();ctx.moveTo(CW*0.27,BR*1.5);ctx.lineTo(CW*0.27,CH-BR*1.5);ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawPockets(){
+  pockets.forEach(p=>{
+    // Shadow
+    ctx.fillStyle="rgba(0,0,0,0.6)";
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r+2,0,Math.PI*2);ctx.fill();
+    // Pocket
+    const pg=ctx.createRadialGradient(p.x,p.y,p.r*0.2,p.x,p.y,p.r);
+    pg.addColorStop(0,"#1a1a1a");pg.addColorStop(1,"#000");
+    ctx.fillStyle=pg;
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+    // Rim
+    ctx.strokeStyle="rgba(100,60,20,0.8)";ctx.lineWidth=2;ctx.stroke();
+  });
+}
+
+function drawBall(b){
+  if(!b.alive) return;
+
+  // Shadow
+  ctx.fillStyle="rgba(0,0,0,0.25)";
+  ctx.beginPath();ctx.ellipse(b.x+3,b.y+4,BR*0.85,BR*0.45,0,0,Math.PI*2);ctx.fill();
+
+  // Main body
+  const bg=ctx.createRadialGradient(b.x-BR*0.3,b.y-BR*0.3,BR*0.05,b.x,b.y,BR);
+  if(b.isCue){
+    bg.addColorStop(0,"#ffffff");bg.addColorStop(0.7,"#f0f0ee");bg.addColorStop(1,"#d8d8d4");
+  } else {
+    bg.addColorStop(0,"rgba(255,255,255,0.6)");
+    bg.addColorStop(0.25,b.color);
+    bg.addColorStop(1,shadeColor(b.color,-40));
+  }
+  ctx.fillStyle=bg;
+  ctx.beginPath();ctx.arc(b.x,b.y,BR,0,Math.PI*2);ctx.fill();
+
+  // Stripe band
+  if(b.stripe){
+    ctx.save();
+    ctx.beginPath();ctx.arc(b.x,b.y,BR,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle="rgba(255,255,255,0.92)";
+    ctx.fillRect(b.x-BR,b.y-BR*0.45,BR*2,BR*0.9);
+    ctx.restore();
+  }
+
+  // Number circle (for numbered balls)
+  if(!b.isCue && b.num!==8){
+    ctx.fillStyle="rgba(255,255,255,0.93)";
+    ctx.beginPath();ctx.arc(b.x,b.y,BR*0.38,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#111";
+    ctx.font=`bold ${Math.floor(BR*0.42)}px DM Sans,sans-serif`;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(b.num,b.x,b.y);
+  }
+  // 8-ball markings
+  if(b.num===8){
+    ctx.fillStyle="rgba(255,255,255,0.9)";
+    ctx.beginPath();ctx.arc(b.x,b.y,BR*0.35,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#111";
+    ctx.font=`bold ${Math.floor(BR*0.44)}px DM Sans,sans-serif`;
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("8",b.x,b.y);
+  }
+
+  // Specular
+  const sp=ctx.createRadialGradient(b.x-BR*0.32,b.y-BR*0.36,0,b.x-BR*0.2,b.y-BR*0.2,BR*0.6);
+  sp.addColorStop(0,"rgba(255,255,255,0.55)");sp.addColorStop(1,"rgba(255,255,255,0)");
+  ctx.fillStyle=sp;
+  ctx.beginPath();ctx.arc(b.x,b.y,BR,0,Math.PI*2);ctx.fill();
+}
+
+function shadeColor(hex,amt){
+  let r=parseInt(hex.slice(1,3),16)+amt;
+  let g=parseInt(hex.slice(3,5),16)+amt;
+  let b2=parseInt(hex.slice(5,7),16)+amt;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b2=Math.max(0,Math.min(255,b2));
+  return `#${r.toString(16).padStart(2,"0")}${g.toString(16).padStart(2,"0")}${b2.toString(16).padStart(2,"0")}`;
+}
+
+/* ── Aim guide ── */
+function drawAimGuide(){
+  if(!aiming||tableMoving) return;
+  const cue=balls[cueIdx];
+  if(!cue||!cue.alive) return;
+
+  const dx=dragNow.x-dragStart.x, dy=dragNow.y-dragStart.y;
+  const len=Math.hypot(dx,dy);
+  if(len<8) return;
+
+  const pwr=Math.min(len/MAX_DRAG,1);
+  document.getElementById("powerFill").style.width=(pwr*100)+"%";
+
+  // Direction: opposite of drag
+  const nx=-dx/len, ny=-dy/len;
+
+  // Cue stick visual
+  ctx.save();
+  ctx.strokeStyle="rgba(180,120,40,0.7)";ctx.lineWidth=5;
+  ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(cue.x+nx*BR, cue.y+ny*BR);
+  ctx.lineTo(cue.x+nx*(BR+Math.min(len,MAX_DRAG)*0.8), cue.y+ny*(BR+Math.min(len,MAX_DRAG)*0.8));
+  ctx.stroke();
+  ctx.strokeStyle="rgba(220,180,80,0.4)";ctx.lineWidth=2;
+  ctx.stroke();
+  ctx.restore();
+
+  if(mode==="assist"){
+    // Simulate path
+    let bx=cue.x,by=cue.y,bvx=nx*POWER_SCALE*100,bvy=ny*POWER_SCALE*100;
+    ctx.save();
+    ctx.strokeStyle=`rgba(255,255,255,${0.15+pwr*0.2})`;
+    ctx.lineWidth=1.5;ctx.setLineDash([5,7]);
+    ctx.beginPath();ctx.moveTo(bx,by);
+    for(let i=0;i<80;i++){
+      bx+=bvx;by+=bvy;
+      bvx*=0.98;bvy*=0.98;
+      if(bx<BR){bx=BR;bvx=Math.abs(bvx);}
+      if(bx>CW-BR){bx=CW-BR;bvx=-Math.abs(bvx);}
+      if(by<BR){by=BR;bvy=Math.abs(bvy);}
+      if(by>CH-BR){by=CH-BR;bvy=-Math.abs(bvy);}
+      ctx.lineTo(bx,by);
+      if(Math.abs(bvx)<0.5&&Math.abs(bvy)<0.5) break;
+    }
+    ctx.stroke();ctx.setLineDash([]);ctx.restore();
   }
 }
 
-let mouseX,mouseY;
+/* ── Cue-ball placement indicator ── */
+function drawPlacement(){
+  if(!cueBallPlaceable) return;
+  const p=lastMousePos||{x:CW*0.27,y:CH/2};
+  ctx.save();
+  ctx.strokeStyle="rgba(255,255,255,0.6)";ctx.lineWidth=2;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath();ctx.arc(p.x,p.y,BR,0,Math.PI*2);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
 
-canvas.addEventListener("pointermove",e=>{
-  if(!aiming) return;
-  const rect=canvas.getBoundingClientRect();
-  mouseX=e.clientX-rect.left;
-  mouseY=e.clientY-rect.top;
-});
+let lastMousePos=null;
 
+function draw(){
+  ctx.clearRect(0,0,CW,CH);
+  drawTable();
+  drawPockets();
+  balls.forEach(drawBall);
+  drawAimGuide();
+  drawPlacement();
+}
+
+/* ── Main loop ── */
 function loop(){
-  update();
-  draw();
+  if(gameRunning) update();
+  if(gameRunning||gameOver) draw();
   requestAnimationFrame(loop);
 }
-loop();
 
-/* ===== SHOOT ===== */
+/* ── Input ── */
+function getPos(e){
+  const r=canvas.getBoundingClientRect();
+  const s=e.touches?e.touches[0]:e;
+  return {x:(s.clientX-r.left)*(CW/r.width), y:(s.clientY-r.top)*(CH/r.height)};
+}
+
 canvas.addEventListener("pointerdown",e=>{
-  if(isMoving||gameOver) return;
+  if(!gameRunning||gameOver) return;
+  try{AC.resume();}catch(ex){}
+  const p=getPos(e);
+  lastMousePos=p;
 
-  const rect=canvas.getBoundingClientRect();
-  const x=e.clientX-rect.left;
-  const y=e.clientY-rect.top;
-
-  const cue=balls.find(b=>b.type==="cue"&&b.alive);
-  if(!cue) return;
-
-  const dx=x-cue.x;
-  const dy=y-cue.y;
-
-  if(Math.sqrt(dx*dx+dy*dy)<radius){
-    aiming=true;
-    startX=cue.x;
-    startY=cue.y;
-    mouseX=x;
-    mouseY=y;
+  // Place cue ball after foul
+  if(cueBallPlaceable){
+    const cb=balls[cueIdx];
+    cb.alive=true;cb.x=p.x;cb.y=p.y;cb.vx=0;cb.vy=0;
+    // Keep it in the head half
+    if(cb.x>CW*0.5) cb.x=CW*0.5;
+    cueBallPlaceable=false;
+    setMsg("Tryck igen för att sikta.","#6a9a5a");
+    updateHUD();
+    return;
   }
+
+  // Aim
+  const cue=balls[cueIdx];
+  if(!cue||!cue.alive||tableMoving) return;
+  if(Math.hypot(p.x-cue.x,p.y-cue.y)<BR*2.5){
+    aiming=true;
+    dragStart={...p};dragNow={...p};
+    document.getElementById("powerWrap").style.display="block";
+    canvas.setPointerCapture(e.pointerId);
+  }
+});
+
+canvas.addEventListener("pointermove",e=>{
+  const p=getPos(e);
+  lastMousePos=p;
+  if(aiming) dragNow=p;
 });
 
 canvas.addEventListener("pointerup",e=>{
   if(!aiming) return;
+  document.getElementById("powerWrap").style.display="none";
+  document.getElementById("powerFill").style.width="0%";
+  dragNow=getPos(e);
   aiming=false;
-
-  const cue=balls.find(b=>b.type==="cue"&&b.alive);
-  if(!cue) return;
-
-  cue.vx=(mouseX-startX)*powerScale;
-  cue.vy=(mouseY-startY)*powerScale;
-  lastShot=true;
+  const dx=dragNow.x-dragStart.x, dy=dragNow.y-dragStart.y;
+  const len=Math.hypot(dx,dy);
+  if(len<6) return;
+  const pwr=Math.min(len/MAX_DRAG,1);
+  const nx=-dx/len, ny=-dy/len;
+  const spd=pwr*14+2;
+  const cue=balls[cueIdx];
+  cue.vx=nx*spd; cue.vy=ny*spd;
+  shotFired=true; tableMoving=true;
+  pocketedThisTurn=[]; foulThisTurn=false;
+  setMsg("","");
 });
+
+/* ── Game flow ── */
+function startGame(m){
+  try{AC.resume();}catch(e){}
+  mode=m;
+  if(m==="normal")    { pocketR=BR*1.7; }
+  else if(m==="assist"){pocketR=BR*2.1; }
+  else                { pocketR=BR*1.4; }
+
+  currentPlayer=0;
+  playerType=[null,null];
+  shotFired=false;tableMoving=false;
+  pocketedThisTurn=[];foulThisTurn=false;
+  breakShot=true;gameOver=false;
+  cueBallPlaceable=false;aiming=false;
+
+  document.getElementById("startScreen").classList.add("hidden");
+  document.getElementById("winScreen").classList.add("hidden");
+  document.getElementById("hud").style.display="flex";
+  document.getElementById("msg").style.display="block";
+
+  setSizes();setupTable();
+  gameRunning=true;
+  updateHUD();
+  setMsg("Spelare 1 bryter! Dra bollen bakåt för att skjuta.","#6a9a5a");
+}
+
+function restartGame(){ startGame(mode); }
+function showStart(){
+  gameRunning=false;gameOver=false;
+  document.getElementById("startScreen").classList.remove("hidden");
+  document.getElementById("winScreen").classList.add("hidden");
+  document.getElementById("hud").style.display="none";
+  document.getElementById("msg").style.display="none";
+  document.getElementById("powerWrap").style.display="none";
+}
+
+loop();
 </script>
 </body>
 </html>
